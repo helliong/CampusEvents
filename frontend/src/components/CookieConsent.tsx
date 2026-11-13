@@ -25,7 +25,7 @@ export function CookieConsent() {
 
   return (
     <div className="cookie-consent" role="presentation">
-      <section className="cookie-consent__dialog" role="dialog" aria-modal="true" aria-labelledby="cookie-title" aria-describedby="cookie-description">
+      <section className="cookie-consent__dialog" role="dialog" aria-labelledby="cookie-title" aria-describedby="cookie-description">
         <span className="cookie-consent__index">Cookies / 01</span>
         <h2 id="cookie-title">Сохраним ваш выбор?</h2>
         <p id="cookie-description">Мы используем необходимые cookies для работы сервиса и аналитические — чтобы понимать, какие события интересны кампусу.</p>

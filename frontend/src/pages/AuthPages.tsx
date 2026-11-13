@@ -9,6 +9,7 @@ type AuthLayoutProps = {
   index: string
   title: string
   intro: string
+  variant?: 'login' | 'register'
 }
 
 type LoginErrors = Partial<Record<'email' | 'password', string>>
@@ -22,9 +23,9 @@ function focusFirstInvalidField(form: HTMLFormElement, errors: Record<string, st
   form.querySelector<HTMLElement>(`[name="${firstInvalidName}"]`)?.focus()
 }
 
-function AuthLayout({ children, index, title, intro }: AuthLayoutProps) {
+function AuthLayout({ children, index, title, intro, variant = 'login' }: AuthLayoutProps) {
   return (
-    <main className="auth-page">
+    <main className={`auth-page auth-page--${variant}`}>
       <Header />
       <section className="auth-page__layout">
         <div className="auth-page__intro">
@@ -152,7 +153,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthLayout index="02" title="Присоединяйтесь" intro="Один аккаунт для регистрации на события, QR-билетов, календаря и истории посещений.">
+    <AuthLayout index="02" title="Присоединяйтесь" intro="Один аккаунт для регистрации на события, QR-билетов, календаря и истории посещений." variant="register">
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         <div className="auth-form__heading">
           <span>Новый участник</span>

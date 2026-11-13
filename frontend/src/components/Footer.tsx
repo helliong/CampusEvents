@@ -12,9 +12,9 @@ export function Footer() {
 
         <div className="site-footer__column">
           <span className="site-footer__caption">Навигация</span>
-          <a href="/#events">Афиша</a>
-          <a href="/#calendar">Календарь</a>
-          <a href="/#my-events">Мои события</a>
+          <Link to="/events">Афиша</Link>
+          <Link to="/calendar">Календарь</Link>
+          <Link to="/login?returnTo=/my-events">Мои события</Link>
         </div>
 
         <div className="site-footer__column">

@@ -1,30 +1,19 @@
-import { useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { Link, Route, Routes } from 'react-router-dom'
 import acidEllipse from './assets/figma/ellipse-acid.svg'
 import { CookieConsent } from './components/CookieConsent'
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
+import { events } from './data/events'
+import type { EventItem } from './data/events'
 import { LoginPage, RegisterPage } from './pages/AuthPages'
+import { CalendarPage } from './pages/CalendarPage'
 import { PrivacyPage, TermsPage } from './pages/LegalPages'
 import { NotFoundPage } from './pages/NotFoundPage'
 
-type EventItem = {
-  availability: string
-  category: string
-  date: string
-  day: string
-  meta: string
-  title: string
-}
-
-const events: EventItem[] = [
-  { category: 'Хакатон', date: '18 мая', day: '18/05', title: 'AI Campus Hackathon', meta: '10:00—20:00 · Корпус Б · 304', availability: 'Осталось 42 места' },
-  { category: 'Лекция', date: '20 мая', day: '18/05', title: 'Как города учатся думать', meta: '18:30—20:00 · Актовый зал', availability: 'Свободный вход' },
-  { category: 'Спорт', date: '22 мая', day: '18/05', title: 'Ночной забег по кампусу', meta: '21:00—23:00 · Стадион', availability: 'Осталось 18 мест' },
-]
-
 const filters = ['Все события', 'Сегодня', 'Эта неделя', 'Лекции', 'Хакатоны', 'Спорт']
+const introStorageKey = 'campus-events-intro-seen'
+type IntroState = 'idle' | 'playing'
 
 function EventCard({ event }: { event: EventItem }) {
   return (
@@ -54,31 +43,34 @@ function EventCard({ event }: { event: EventItem }) {
 function CatalogPage() {
   const [activeFilter, setActiveFilter] = useState('Все события')
   const [query, setQuery] = useState('')
-  const [submittedQuery, setSubmittedQuery] = useState('')
+  const [introState] = useState<IntroState>(() => {
+    if (window.localStorage.getItem(introStorageKey)) return 'idle'
+    return 'playing'
+  })
+  const deferredQuery = useDeferredValue(query)
+
+  useEffect(() => {
+    if (introState === 'playing') window.localStorage.setItem(introStorageKey, 'true')
+  }, [introState])
 
   const visibleEvents = useMemo(() => {
-    const normalizedQuery = submittedQuery.trim().toLocaleLowerCase('ru')
+    const normalizedQuery = deferredQuery.trim().toLocaleLowerCase('ru')
     return events.filter((event) => {
       const normalizedFilter = activeFilter.toLocaleLowerCase('ru')
       const categoryMatches = activeFilter === 'Все события' || activeFilter === 'Сегодня' || activeFilter === 'Эта неделя' || normalizedFilter.startsWith(event.category.toLocaleLowerCase('ru'))
       const queryMatches = !normalizedQuery || `${event.title} ${event.category} ${event.meta}`.toLocaleLowerCase('ru').includes(normalizedQuery)
       return categoryMatches && queryMatches
     })
-  }, [activeFilter, submittedQuery])
-
-  function handleSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setSubmittedQuery(query)
-  }
+  }, [activeFilter, deferredQuery])
 
   return (
-    <main className="catalog-page" id="top">
+    <main className={`catalog-page${introState === 'playing' ? ' catalog-page--first-visit' : ''}`} id="top">
       <Header />
 
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero__copy">
           <p className="mono-label signal-text">Единая афиша кампуса / Весна 2027</p>
-          <h1 id="hero-title">События,<br />которые стоит<br />не пропустить</h1>
+          <h1 id="hero-title">События,<br />которые стоит<br /><span className="hero__highlight">посетить</span></h1>
           <p className="hero__description">Лекции, хакатоны, спорт и культура — без потерянных ссылок и бумажных объявлений.</p>
         </div>
         <aside className="today-panel" aria-label="События сегодня">
@@ -89,10 +81,10 @@ function CatalogPage() {
       </section>
 
       <section className="discovery" aria-label="Поиск и фильтры">
-        <form className="search" onSubmit={handleSearch}>
+        <form className="search" onSubmit={(event) => event.preventDefault()}>
           <label className="sr-only" htmlFor="event-search">Найти мероприятие</label>
           <input id="event-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Найти лекцию, турнир или хакатон" />
-          <button type="submit">Поиск ↗</button>
+          <span className="search__status" aria-live="polite">{query.trim() ? `Найдено: ${visibleEvents.length}` : 'Живой поиск'}</span>
         </form>
         <div className="filters" aria-label="Фильтры мероприятий">
           {filters.map((filter) => (
@@ -107,7 +99,7 @@ function CatalogPage() {
         <div className="section-heading">
           <h2 id="events-title">Ближайшие / 24</h2>
           <div className="view-switch" aria-label="Вид каталога">
-            <button className="view-switch__active" type="button">Сетка</button><span>·</span><button type="button">Календарь</button>
+            <button className="view-switch__active" type="button">Сетка</button><span>·</span><Link to="/calendar">Календарь</Link>
           </div>
         </div>
         {visibleEvents.length > 0 ? (
@@ -139,6 +131,8 @@ export function App() {
     <>
       <Routes>
         <Route path="/" element={<CatalogPage />} />
+        <Route path="/events" element={<CatalogPage />} />
+        <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
