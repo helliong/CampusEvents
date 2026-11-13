@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: campus-events-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/campus_events}
+    username: ${DB_USER:campus_events}
+    password: ${DB_PASSWORD:campus_events}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+server:
+  port: ${SERVER_PORT:8080}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
