@@ -8,6 +8,7 @@ import '@fontsource/golos-text/600.css'
 import '@fontsource/golos-text/700.css'
 import '@fontsource/ibm-plex-mono/500.css'
 import { App } from './App'
+import { AuthProvider } from './auth/AuthContext'
 import './styles.scss'
 
 const queryClient = new QueryClient()
@@ -16,7 +17,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <App />
+        <AuthProvider>
+          <App />
+        </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-campus_events}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-campus_events}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5433}:5432"
     volumes:
       - campus-events-postgres:/var/lib/postgresql/data
     healthcheck:

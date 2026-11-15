@@ -4,9 +4,10 @@ import acidEllipse from './assets/figma/ellipse-acid.svg'
 import { CookieConsent } from './components/CookieConsent'
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
-import { events } from './data/events'
+import { eventDate, events, getEventsForNextMonth } from './data/events'
 import type { EventItem } from './data/events'
 import { LoginPage, RegisterPage } from './pages/AuthPages'
+import { MyEventsPage, ProfilePage, SettingsPage } from './pages/AccountPages'
 import { CalendarPage } from './pages/CalendarPage'
 import { PrivacyPage, TermsPage } from './pages/LegalPages'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -40,45 +41,113 @@ function EventCard({ event }: { event: EventItem }) {
   )
 }
 
-function CatalogPage() {
-  const [activeFilter, setActiveFilter] = useState('Все события')
-  const [query, setQuery] = useState('')
+function eventCountLabel(count: number) {
+  const mod100 = count % 100
+  const mod10 = count % 10
+  if (mod100 >= 11 && mod100 <= 14) return `${count} событий`
+  if (mod10 === 1) return `${count} событие`
+  if (mod10 >= 2 && mod10 <= 4) return `${count} события`
+  return `${count} событий`
+}
+
+function HeroSection({ upcomingCount }: { upcomingCount: number }) {
+  const now = new Date()
+  const weekday = new Intl.DateTimeFormat('ru-RU', { weekday: 'long' }).format(now)
+  const month = new Intl.DateTimeFormat('ru-RU', { month: 'short' }).format(now).replace('.', '')
+
+  return (
+    <section className="hero" aria-labelledby="hero-title">
+      <div className="hero__copy">
+        <p className="mono-label signal-text">Единая афиша кампуса / {now.getFullYear()}</p>
+        <h1 id="hero-title">События,<br />которые стоит<br /><span className="hero__highlight">посетить</span></h1>
+        <p className="hero__description">Лекции, хакатоны, спорт и культура — без потерянных ссылок и бумажных объявлений.</p>
+      </div>
+      <aside className="today-panel" aria-label="События сегодня">
+        <span className="mono-label acid-text">Сегодня / {weekday}</span>
+        <strong>{now.getDate()}<br />{month}</strong>
+        <Link to="/events" className="mono-label">{eventCountLabel(upcomingCount)} в ближайший месяц ↘</Link>
+      </aside>
+    </section>
+  )
+}
+
+function EditorChoice() {
+  return (
+    <section className="editor-choice" aria-label="Выбор редакции">
+      <div className="editor-choice__copy">
+        <span className="mono-label acid-text">Выбор редакции / 01</span>
+        <h2>Фестиваль<br />открытых лабораторий</h2>
+        <span className="mono-label">24 мая · 12:00 · Научный квартал</span>
+      </div>
+      <div className="editor-choice__date">
+        <strong>24</strong>
+        <span className="mono-label">Мая / суббота</span>
+      </div>
+    </section>
+  )
+}
+
+function HomePage() {
   const [introState] = useState<IntroState>(() => {
     if (window.localStorage.getItem(introStorageKey)) return 'idle'
     return 'playing'
   })
-  const deferredQuery = useDeferredValue(query)
 
   useEffect(() => {
     if (introState === 'playing') window.localStorage.setItem(introStorageKey, 'true')
   }, [introState])
 
-  const visibleEvents = useMemo(() => {
-    const normalizedQuery = deferredQuery.trim().toLocaleLowerCase('ru')
-    return events.filter((event) => {
-      const normalizedFilter = activeFilter.toLocaleLowerCase('ru')
-      const categoryMatches = activeFilter === 'Все события' || activeFilter === 'Сегодня' || activeFilter === 'Эта неделя' || normalizedFilter.startsWith(event.category.toLocaleLowerCase('ru'))
-      const queryMatches = !normalizedQuery || `${event.title} ${event.category} ${event.meta}`.toLocaleLowerCase('ru').includes(normalizedQuery)
-      return categoryMatches && queryMatches
-    })
-  }, [activeFilter, deferredQuery])
+  const upcomingEvents = useMemo(() => getEventsForNextMonth(events), [])
 
   return (
     <main className={`catalog-page${introState === 'playing' ? ' catalog-page--first-visit' : ''}`} id="top">
       <Header />
-
-      <section className="hero" aria-labelledby="hero-title">
-        <div className="hero__copy">
-          <p className="mono-label signal-text">Единая афиша кампуса / Весна 2027</p>
-          <h1 id="hero-title">События,<br />которые стоит<br /><span className="hero__highlight">посетить</span></h1>
-          <p className="hero__description">Лекции, хакатоны, спорт и культура — без потерянных ссылок и бумажных объявлений.</p>
+      <HeroSection upcomingCount={upcomingEvents.length} />
+      <section className="events-section" aria-labelledby="upcoming-events-title">
+        <div className="section-heading">
+          <h2 id="upcoming-events-title">Ближайшие / {upcomingEvents.length}</h2>
+          <div className="view-switch"><Link to="/events">Вся афиша ↗</Link></div>
         </div>
-        <aside className="today-panel" aria-label="События сегодня">
-          <span className="mono-label acid-text">Сегодня / четверг</span>
-          <strong>13<br />ноя</strong>
-          <a href="#events" className="mono-label">7 событий в кампусе ↘</a>
-        </aside>
+        {upcomingEvents.length > 0 ? (
+          <div className="event-grid">{upcomingEvents.map((event) => <EventCard event={event} key={event.title} />)}</div>
+        ) : (
+          <p className="empty-state">В ближайший месяц событий нет. <Link to="/events">Посмотреть всю афишу →</Link></p>
+        )}
       </section>
+      <EditorChoice />
+      <Footer />
+    </main>
+  )
+}
+
+function CatalogPage() {
+  const [activeFilter, setActiveFilter] = useState('Все события')
+  const [query, setQuery] = useState('')
+  const deferredQuery = useDeferredValue(query)
+  const today = useMemo(() => {
+    const now = new Date()
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  }, [])
+
+  const visibleEvents = useMemo(() => {
+    const normalizedQuery = deferredQuery.trim().toLocaleLowerCase('ru')
+    return events.filter((event) => {
+      const date = eventDate(event)
+      const weekEnd = new Date(today)
+      weekEnd.setDate(weekEnd.getDate() + 7)
+      const categoryByFilter: Record<string, string> = { Лекции: 'Лекция', Хакатоны: 'Хакатон', Спорт: 'Спорт' }
+      const categoryMatches = activeFilter === 'Все события'
+        || (activeFilter === 'Сегодня' && date.getTime() === today.getTime())
+        || (activeFilter === 'Эта неделя' && date >= today && date <= weekEnd)
+        || categoryByFilter[activeFilter] === event.category
+      const queryMatches = !normalizedQuery || `${event.title} ${event.category} ${event.meta}`.toLocaleLowerCase('ru').includes(normalizedQuery)
+      return categoryMatches && queryMatches
+    })
+  }, [activeFilter, deferredQuery, today])
+
+  return (
+    <main className="catalog-page page-enter" id="top">
+      <Header />
 
       <section className="discovery" aria-label="Поиск и фильтры">
         <form className="search" onSubmit={(event) => event.preventDefault()}>
@@ -97,7 +166,7 @@ function CatalogPage() {
 
       <section className="events-section" id="events" aria-labelledby="events-title">
         <div className="section-heading">
-          <h2 id="events-title">Ближайшие / 24</h2>
+          <h2 id="events-title">Все события / {visibleEvents.length}</h2>
           <div className="view-switch" aria-label="Вид каталога">
             <button className="view-switch__active" type="button">Сетка</button><span>·</span><Link to="/calendar">Календарь</Link>
           </div>
@@ -109,18 +178,6 @@ function CatalogPage() {
         )}
       </section>
 
-      <section className="editor-choice" aria-label="Выбор редакции">
-        <div className="editor-choice__copy">
-          <span className="mono-label acid-text">Выбор редакции / 01</span>
-          <h2>Фестиваль<br />открытых лабораторий</h2>
-          <span className="mono-label">24 мая · 12:00 · Научный квартал</span>
-        </div>
-        <div className="editor-choice__date">
-          <strong>24</strong>
-          <span className="mono-label">Мая / суббота</span>
-        </div>
-      </section>
-
       <Footer />
     </main>
   )
@@ -130,11 +187,14 @@ export function App() {
   return (
     <>
       <Routes>
-        <Route path="/" element={<CatalogPage />} />
+        <Route path="/" element={<HomePage />} />
         <Route path="/events" element={<CatalogPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/my-events" element={<MyEventsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="*" element={<NotFoundPage />} />

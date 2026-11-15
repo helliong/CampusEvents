@@ -1,7 +1,10 @@
 import { Link } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 
 export function Footer() {
-  const currentYear = new Date().getFullYear();
+  const currentYear = new Date().getFullYear()
+  const { user, loading } = useAuth()
+  const myEventsPath = user || loading ? '/my-events' : '/login?returnTo=/my-events'
   return (
     <footer className="site-footer">
       <div className="site-footer__top">
@@ -14,7 +17,7 @@ export function Footer() {
           <span className="site-footer__caption">Навигация</span>
           <Link to="/events">Афиша</Link>
           <Link to="/calendar">Календарь</Link>
-          <Link to="/login?returnTo=/my-events">Мои события</Link>
+          <Link to={myEventsPath}>Мои события</Link>
         </div>
 
         <div className="site-footer__column">

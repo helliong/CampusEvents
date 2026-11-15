@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 import { Footer } from '../components/Footer'
 import { Header } from '../components/Header'
 
@@ -43,13 +44,17 @@ function AuthLayout({ children, index, title, intro, variant = 'login' }: AuthLa
 export function LoginPage() {
   const [message, setMessage] = useState('')
   const [errors, setErrors] = useState<LoginErrors>({})
+  const [submitting, setSubmitting] = useState(false)
+  const { login } = useAuth()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
   function clearError(field: keyof LoginErrors) {
     setErrors((current) => ({ ...current, [field]: undefined }))
     setMessage('')
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     const data = new FormData(form)
@@ -70,7 +75,17 @@ export function LoginPage() {
       return
     }
 
-    setMessage('Форма готова. Подключим авторизацию на следующем этапе.')
+    setSubmitting(true)
+    try {
+      await login(email, password)
+      const requestedPath = searchParams.get('returnTo')
+      const returnTo = requestedPath?.startsWith('/') && !requestedPath.startsWith('//') ? requestedPath : '/'
+      navigate(returnTo, { replace: true })
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Не удалось войти. Попробуйте ещё раз.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -98,7 +113,7 @@ export function LoginPage() {
           <a href="mailto:support@campus.ru?subject=Восстановление пароля">Забыли пароль?</a>
         </div>
 
-        <button className="auth-form__submit" type="submit">Войти ↗</button>
+        <button className="auth-form__submit" type="submit" disabled={submitting}>{submitting ? 'Входим…' : 'Войти ↗'}</button>
         {message && <p className={Object.keys(errors).length > 0 ? 'auth-form__message auth-form__message--error' : 'auth-form__message'} role="status">{message}</p>}
         <p className="auth-form__switch">Впервые здесь? <Link to="/register">Создать аккаунт</Link></p>
       </form>
@@ -109,13 +124,16 @@ export function LoginPage() {
 export function RegisterPage() {
   const [message, setMessage] = useState('')
   const [errors, setErrors] = useState<RegisterErrors>({})
+  const [submitting, setSubmitting] = useState(false)
+  const { register } = useAuth()
+  const navigate = useNavigate()
 
   function clearError(field: keyof RegisterErrors) {
     setErrors((current) => ({ ...current, [field]: undefined }))
     setMessage('')
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     const data = new FormData(form)
@@ -149,7 +167,15 @@ export function RegisterPage() {
       return
     }
 
-    setMessage('Форма готова. Подключим создание аккаунта на следующем этапе.')
+    setSubmitting(true)
+    try {
+      await register(firstName, lastName, email, password)
+      navigate('/', { replace: true })
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Не удалось создать аккаунт. Попробуйте ещё раз.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -198,7 +224,7 @@ export function RegisterPage() {
         </label>
         {errors.consent && <small className="auth-checkbox__error" id="consent-error">{errors.consent}</small>}
 
-        <button className="auth-form__submit" type="submit">Создать аккаунт ↗</button>
+        <button className="auth-form__submit" type="submit" disabled={submitting}>{submitting ? 'Создаём…' : 'Создать аккаунт ↗'}</button>
         {message && <p className={Object.keys(errors).length > 0 ? 'auth-form__message auth-form__message--error' : 'auth-form__message'} role="status">{message}</p>}
         <p className="auth-form__switch">Уже есть аккаунт? <Link to="/login">Войти</Link></p>
       </form>
