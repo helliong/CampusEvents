@@ -5,6 +5,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import ru.campusevents.event.EventNotFoundException;
+import ru.campusevents.event.RegistrationConflictException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -12,6 +14,12 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    @ExceptionHandler(EventNotFoundException.class)
+    ResponseEntity<ApiError> eventNotFound() {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError("EVENT_NOT_FOUND", "Мероприятие не найдено.", null, null));
+    }
+
     @ExceptionHandler(AuthenticationFailedException.class)
     ResponseEntity<ApiError> invalidCredentials() {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -44,6 +52,18 @@ public class ApiExceptionHandler {
                 .forEach(error -> fields.putIfAbsent(error.getField(), error.getDefaultMessage()));
         return ResponseEntity.badRequest()
                 .body(new ApiError("VALIDATION_ERROR", "Проверьте заполнение полей.", null, fields));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<ApiError> invalidArgument(IllegalArgumentException exception) {
+        return ResponseEntity.badRequest()
+                .body(new ApiError("INVALID_ARGUMENT", exception.getMessage(), null, null));
+    }
+
+    @ExceptionHandler(RegistrationConflictException.class)
+    ResponseEntity<ApiError> registrationConflict(RegistrationConflictException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError("REGISTRATION_CONFLICT", exception.getMessage(), null, null));
     }
 
     public record ApiError(String code, String message, Instant retryAt, Map<String, String> fields) {

@@ -64,6 +64,7 @@ export function Header() {
                 <nav className="profile-modal__nav" aria-label="Меню профиля">
                   <Link to="/profile" onClick={() => setMenuOpen(false)}><span>Мой профиль</span><span>↗</span></Link>
                   <Link to="/settings" onClick={() => setMenuOpen(false)}><span>Настройки</span><span>↗</span></Link>
+                  {user.role === 'ADMIN' && <Link to="/admin" onClick={() => setMenuOpen(false)}><span>Админ-панель</span><span>↗</span></Link>}
                   <button type="button" onClick={handleLogout} disabled={loggingOut}><span>{loggingOut ? 'Выходим…' : 'Выйти'}</span><span>→</span></button>
                 </nav>
               </section>

@@ -50,4 +50,8 @@ public class AppUser {
 
     public void changeEmail(String email) { this.email = email; }
     public void changePasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+    public void configureAsAdmin(String passwordHash) {
+        this.passwordHash = passwordHash;
+        this.role = "ADMIN";
+    }
 }

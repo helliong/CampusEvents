@@ -1,0 +1,49 @@
+package ru.campusevents.event;
+
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/admin")
+public class AdminEventController {
+    private final AdminEventService service;
+    public AdminEventController(AdminEventService service) { this.service = service; }
+
+    @GetMapping("/events")
+    List<EventService.EventResponse> events() { return service.findAll(); }
+
+    @GetMapping("/categories")
+    List<EventService.CategoryResponse> categories() { return service.categories(); }
+
+    @PostMapping("/events") @ResponseStatus(HttpStatus.CREATED)
+    EventService.EventResponse create(@Valid @RequestBody AdminEventService.EventWriteRequest request,
+                                      @org.springframework.security.core.annotation.AuthenticationPrincipal Jwt jwt) {
+        return service.create(request, UUID.fromString(jwt.getSubject()));
+    }
+
+    @PutMapping("/events/{id}")
+    EventService.EventResponse update(@PathVariable UUID id,
+                                      @Valid @RequestBody AdminEventService.EventWriteRequest request) {
+        return service.update(id, request);
+    }
+
+    @PostMapping("/events/{id}/publish")
+    EventService.EventResponse publish(@PathVariable UUID id) { return service.changeStatus(id, EventStatus.PUBLISHED); }
+
+    @PostMapping("/events/{id}/cancel")
+    EventService.EventResponse cancel(@PathVariable UUID id) { return service.changeStatus(id, EventStatus.CANCELLED); }
+
+    @GetMapping("/events/{id}/registrations")
+    List<AdminEventService.RegistrationResponse> registrations(@PathVariable UUID id) { return service.registrations(id); }
+
+    @PatchMapping("/registrations/{id}")
+    AdminEventService.RegistrationResponse updateRegistration(@PathVariable UUID id,
+            @RequestBody RegistrationStatusRequest request) { return service.updateRegistration(id, request.status()); }
+
+    record RegistrationStatusRequest(RegistrationStatus status) {}
+}

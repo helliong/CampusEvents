@@ -1,21 +1,107 @@
+import { useQuery } from '@tanstack/react-query'
+
 export type EventItem = {
   availability: string
-  category: string
+  availableCount: number | null
+  capacity: number | null
+  category: { id: string, slug: string, name: string }
+  categoryName: string
+  confirmedCount: number
+  pendingCount: number
+  waitlistedCount: number
   date: string
   dateISO: string
+  description: string
   day: string
+  endsAt: string
+  id: string
+  location: string
   meta: string
+  program: string[]
+  registrationRequired: boolean
+  slug: string
+  startsAt: string
+  status: 'DRAFT' | 'PUBLISHED' | 'CANCELLED' | 'FINISHED'
+  summary: string
+  tags: Array<{ id: string, slug: string, name: string }>
   title: string
 }
 
-export const events: EventItem[] = [
-  { category: 'Хакатон', date: '18 ноября', dateISO: '2026-11-18', day: '18/11', title: 'AI Campus Hackathon', meta: '10:00—20:00 · Корпус Б · 304', availability: 'Осталось 42 места' },
-  { category: 'Лекция', date: '20 ноября', dateISO: '2026-11-20', day: '20/11', title: 'Как города учатся думать', meta: '18:30—20:00 · Актовый зал', availability: 'Свободный вход' },
-  { category: 'Спорт', date: '22 ноября', dateISO: '2026-11-22', day: '22/11', title: 'Ночной забег по кампусу', meta: '21:00—23:00 · Стадион', availability: 'Осталось 18 мест' },
-  { category: 'Лекция', date: '15 января', dateISO: '2027-01-15', day: '15/01', title: 'Наука в эпоху больших моделей', meta: '17:00—19:00 · Библиотека', availability: 'Регистрация открыта' },
-  { category: 'Хакатон', date: '10 февраля', dateISO: '2027-02-10', day: '10/02', title: 'Green Tech Challenge', meta: '09:00—21:00 · Инженерный корпус', availability: 'Осталось 60 мест' },
-  { category: 'Спорт', date: '24 мая', dateISO: '2027-05-24', day: '24/05', title: 'Кубок кампуса', meta: '12:00—18:00 · Стадион', availability: 'Свободный вход' },
-]
+type EventApiItem = Omit<EventItem, 'availability' | 'categoryName' | 'date' | 'dateISO' | 'day' | 'meta'>
+
+class EventsApiError extends Error {
+  status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+function localISODate(date: Date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function formatTime(date: Date) {
+  return new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(date)
+}
+
+function availabilityLabel(event: EventApiItem) {
+  if (!event.registrationRequired) return 'Свободный вход'
+  if (event.availableCount === null) return 'Регистрация открыта'
+  if (event.availableCount === 0) return 'Лист ожидания'
+  return `Осталось ${event.availableCount} мест`
+}
+
+function toEventItem(event: EventApiItem): EventItem {
+  const start = new Date(event.startsAt)
+  const end = new Date(event.endsAt)
+  return {
+    ...event,
+    availability: availabilityLabel(event),
+    categoryName: event.category.name,
+    date: new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' }).format(start),
+    dateISO: localISODate(start),
+    day: `${String(start.getDate()).padStart(2, '0')}/${String(start.getMonth() + 1).padStart(2, '0')}`,
+    meta: `${formatTime(start)}—${formatTime(end)} · ${event.location}`,
+  }
+}
+
+async function request<T>(path: string): Promise<T> {
+  const response = await fetch(path)
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as { message?: string } | null
+    throw new EventsApiError(response.status, body?.message ?? 'Не удалось загрузить мероприятия.')
+  }
+  return response.json() as Promise<T>
+}
+
+async function fetchEvents() {
+  return (await request<EventApiItem[]>('/api/events')).map(toEventItem)
+}
+
+async function fetchEvent(slug: string) {
+  return toEventItem(await request<EventApiItem>(`/api/events/${encodeURIComponent(slug)}`))
+}
+
+export function useEvents() {
+  return useQuery({ queryKey: ['events'], queryFn: fetchEvents })
+}
+
+export function useEvent(slug: string | undefined) {
+  return useQuery({
+    queryKey: ['events', slug],
+    queryFn: () => fetchEvent(slug!),
+    enabled: Boolean(slug),
+  })
+}
+
+export function isEventNotFound(error: unknown) {
+  return error instanceof EventsApiError && error.status === 404
+}
 
 function atStartOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())

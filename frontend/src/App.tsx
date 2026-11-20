@@ -4,13 +4,15 @@ import acidEllipse from './assets/figma/ellipse-acid.svg'
 import { CookieConsent } from './components/CookieConsent'
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
-import { eventDate, events, getEventsForNextMonth } from './data/events'
+import { eventDate, getEventsForNextMonth, useEvents } from './data/events'
 import type { EventItem } from './data/events'
 import { LoginPage, RegisterPage } from './pages/AuthPages'
 import { MyEventsPage, ProfilePage, SettingsPage } from './pages/AccountPages'
 import { CalendarPage } from './pages/CalendarPage'
+import { EventPage } from './pages/EventPage'
 import { PrivacyPage, TermsPage } from './pages/LegalPages'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { AdminPage } from './pages/AdminPage'
 
 const filters = ['Все события', 'Сегодня', 'Эта неделя', 'Лекции', 'Хакатоны', 'Спорт']
 const introStorageKey = 'campus-events-intro-seen'
@@ -26,16 +28,16 @@ function EventCard({ event }: { event: EventItem }) {
       </div>
       <div className="event-card__content">
         <div className="event-card__eyebrow">
-          <span>{event.category}</span>
+          <span>{event.categoryName}</span>
           <time>{event.date}</time>
         </div>
         <h3>{event.title}</h3>
         <p>{event.meta}</p>
         <div className="event-card__divider" />
-        <a className="event-card__availability" href="#event-details">
+        <Link className="event-card__availability" to={`/events/${event.slug}`}>
           <span>{event.availability}</span>
           <span aria-hidden="true">↗</span>
-        </a>
+        </Link>
       </div>
     </article>
   )
@@ -88,6 +90,7 @@ function EditorChoice() {
 }
 
 function HomePage() {
+  const { data: events = [], isError, isLoading } = useEvents()
   const [introState] = useState<IntroState>(() => {
     if (window.localStorage.getItem(introStorageKey)) return 'idle'
     return 'playing'
@@ -97,7 +100,7 @@ function HomePage() {
     if (introState === 'playing') window.localStorage.setItem(introStorageKey, 'true')
   }, [introState])
 
-  const upcomingEvents = useMemo(() => getEventsForNextMonth(events), [])
+  const upcomingEvents = useMemo(() => getEventsForNextMonth(events), [events])
 
   return (
     <main className={`catalog-page${introState === 'playing' ? ' catalog-page--first-visit' : ''}`} id="top">
@@ -108,7 +111,11 @@ function HomePage() {
           <h2 id="upcoming-events-title">Ближайшие / {upcomingEvents.length}</h2>
           <div className="view-switch"><Link to="/events">Вся афиша ↗</Link></div>
         </div>
-        {upcomingEvents.length > 0 ? (
+        {isLoading ? (
+          <p className="empty-state">Загружаем ближайшие события…</p>
+        ) : isError ? (
+          <p className="empty-state">Не удалось загрузить события. Попробуйте обновить страницу.</p>
+        ) : upcomingEvents.length > 0 ? (
           <div className="event-grid">{upcomingEvents.map((event) => <EventCard event={event} key={event.title} />)}</div>
         ) : (
           <p className="empty-state">В ближайший месяц событий нет. <Link to="/events">Посмотреть всю афишу →</Link></p>
@@ -121,6 +128,7 @@ function HomePage() {
 }
 
 function CatalogPage() {
+  const { data: events = [], isError, isLoading } = useEvents()
   const [activeFilter, setActiveFilter] = useState('Все события')
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
@@ -139,11 +147,11 @@ function CatalogPage() {
       const categoryMatches = activeFilter === 'Все события'
         || (activeFilter === 'Сегодня' && date.getTime() === today.getTime())
         || (activeFilter === 'Эта неделя' && date >= today && date <= weekEnd)
-        || categoryByFilter[activeFilter] === event.category
-      const queryMatches = !normalizedQuery || `${event.title} ${event.category} ${event.meta}`.toLocaleLowerCase('ru').includes(normalizedQuery)
+        || categoryByFilter[activeFilter] === event.categoryName
+      const queryMatches = !normalizedQuery || `${event.title} ${event.categoryName} ${event.meta} ${event.tags.map((tag) => tag.name).join(' ')}`.toLocaleLowerCase('ru').includes(normalizedQuery)
       return categoryMatches && queryMatches
     })
-  }, [activeFilter, deferredQuery, today])
+  }, [activeFilter, deferredQuery, events, today])
 
   return (
     <main className="catalog-page page-enter" id="top">
@@ -171,7 +179,11 @@ function CatalogPage() {
             <button className="view-switch__active" type="button">Сетка</button><span>·</span><Link to="/calendar">Календарь</Link>
           </div>
         </div>
-        {visibleEvents.length > 0 ? (
+        {isLoading ? (
+          <p className="empty-state">Загружаем афишу…</p>
+        ) : isError ? (
+          <p className="empty-state">Не удалось загрузить афишу. Проверьте подключение к серверу.</p>
+        ) : visibleEvents.length > 0 ? (
           <div className="event-grid">{visibleEvents.map((event) => <EventCard event={event} key={event.title} />)}</div>
         ) : (
           <p className="empty-state">По этому запросу событий пока нет.</p>
@@ -189,12 +201,14 @@ export function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/events" element={<CatalogPage />} />
+        <Route path="/events/:slug" element={<EventPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/my-events" element={<MyEventsPage />} />
+        <Route path="/admin" element={<AdminPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="*" element={<NotFoundPage />} />

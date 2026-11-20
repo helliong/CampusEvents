@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { Footer } from '../components/Footer'
 import { Header } from '../components/Header'
-import { events } from '../data/events'
+import { useEvents } from '../data/events'
 
 const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь']
@@ -32,6 +32,7 @@ function buildCalendarDays(year: number, month: number) {
 }
 
 export function CalendarPage() {
+  const { data: events = [], isError, isLoading } = useEvents()
   const [visibleMonth, setVisibleMonth] = useState(() => new Date(2027, 4, 1))
   const days = useMemo(() => buildCalendarDays(visibleMonth.getFullYear(), visibleMonth.getMonth()), [visibleMonth])
   const monthKey = `${visibleMonth.getFullYear()}-${visibleMonth.getMonth()}`
@@ -78,8 +79,8 @@ export function CalendarPage() {
                 <time dateTime={day.iso}>{day.date.getDate()}</time>
                 <div className="calendar-day__events">
                   {dayEvents.map((event) => (
-                    <Link className={`calendar-event calendar-event--${event.category.toLocaleLowerCase('ru')}`} to="/events#events" key={event.title}>
-                      <span>{event.category}</span>
+                    <Link className={`calendar-event calendar-event--${event.categoryName.toLocaleLowerCase('ru')}`} to={`/events/${event.slug}`} key={event.title}>
+                      <span>{event.categoryName}</span>
                       <strong>{event.title}</strong>
                       <small>{event.meta.split(' · ')[0]}</small>
                     </Link>
@@ -89,6 +90,8 @@ export function CalendarPage() {
             )
           })}
         </div>
+        {isLoading && <p className="calendar__status">Загружаем события…</p>}
+        {isError && <p className="calendar__status">Не удалось загрузить события.</p>}
       </section>
 
       <Footer />

@@ -16,6 +16,32 @@ services:
       timeout: 5s
       retries: 10
 
+  backend:
+    build:
+      context: ./backend
+    container_name: campus-events-backend
+    environment:
+      CAMPUS_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-campus_events}
+      CAMPUS_DB_USER: ${POSTGRES_USER:-campus_events}
+      CAMPUS_DB_PASSWORD: ${POSTGRES_PASSWORD:-campus_events}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ISSUER: ${JWT_ISSUER:-campus-events}
+      SECURE_COOKIES: ${SECURE_COOKIES:-false}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@admin.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-adminpass12345}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
 volumes:
   campus-events-postgres:
 
