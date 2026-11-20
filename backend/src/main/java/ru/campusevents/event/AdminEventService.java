@@ -9,6 +9,7 @@ import ru.campusevents.user.AppUserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -17,13 +18,16 @@ public class AdminEventService {
     private final EventRepository events;
     private final EventCategoryRepository categories;
     private final EventRegistrationRepository registrations;
+    private final EventTagRepository tags;
+    private final UserNotificationRepository notifications;
     private final AppUserRepository users;
     private final Clock clock;
 
     public AdminEventService(EventRepository events, EventCategoryRepository categories,
-                             EventRegistrationRepository registrations, AppUserRepository users, Clock clock) {
+                             EventRegistrationRepository registrations, EventTagRepository tags,
+                             UserNotificationRepository notifications, AppUserRepository users, Clock clock) {
         this.events = events; this.categories = categories; this.registrations = registrations;
-        this.users = users; this.clock = clock;
+        this.tags = tags; this.notifications = notifications; this.users = users; this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -34,6 +38,11 @@ public class AdminEventService {
     @Transactional(readOnly = true)
     public List<EventService.CategoryResponse> categories() {
         return categories.findAllByOrderByNameAsc().stream().map(EventService.CategoryResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<EventService.TagResponse> tags() {
+        return tags.findAllByOrderByNameAsc().stream().map(EventService.TagResponse::from).toList();
     }
 
     @Transactional
@@ -47,6 +56,7 @@ public class AdminEventService {
                 request.description().trim(), request.startsAt(), request.endsAt(), request.location().trim(),
                 request.capacity(), request.registrationRequired(), EventStatus.DRAFT, category, organizerId,
                 cleanProgram(request.program()));
+        event.replaceTags(new LinkedHashSet<>(tags.findAllById(request.tagIds())));
         return response(events.save(event));
     }
 
@@ -60,6 +70,9 @@ public class AdminEventService {
         event.update(slug, request.title().trim(), request.summary().trim(), request.description().trim(),
                 request.startsAt(), request.endsAt(), request.location().trim(), request.capacity(),
                 request.registrationRequired(), category, cleanProgram(request.program()));
+        event.replaceTags(new LinkedHashSet<>(tags.findAllById(request.tagIds())));
+        notifyParticipants(event, "EVENT_UPDATED", "Программа события обновлена",
+                "Проверьте актуальные дату, место и программу события «" + event.getTitle() + "».", "updated-" + Instant.now(clock).toEpochMilli());
         return response(event);
     }
 
@@ -67,6 +80,10 @@ public class AdminEventService {
     public EventService.EventResponse changeStatus(UUID id, EventStatus status) {
         CampusEvent event = events.findWithDetailsById(id).orElseThrow(EventNotFoundException::new);
         event.changeStatus(status);
+        if (status == EventStatus.CANCELLED) {
+            notifyParticipants(event, "EVENT_CANCELLED", "Событие отменено",
+                    "Событие «" + event.getTitle() + "» отменено организатором.", "cancelled");
+        }
         return response(event);
     }
 
@@ -82,6 +99,7 @@ public class AdminEventService {
         return registrations.findAllByUserIdOrderByEventStartsAtAsc(userId).stream()
                 .map(registration -> new MyRegistrationResponse(
                         registration.getId(), registration.getStatus(), registration.getRegisteredAt(),
+                        registration.getQrToken(), registration.getCheckedInAt(),
                         response(registration.getEvent())))
                 .toList();
     }
@@ -94,10 +112,18 @@ public class AdminEventService {
         }
         if (status == RegistrationStatus.CONFIRMED && registration.getStatus() != RegistrationStatus.CONFIRMED) {
             Integer capacity = registration.getEvent().getCapacity();
-            long confirmed = registrations.countByEventIdAndStatus(registration.getEvent().getId(), RegistrationStatus.CONFIRMED);
-            if (capacity != null && confirmed >= capacity) status = RegistrationStatus.WAITLISTED;
+            long occupied = registrations.countByEventIdAndStatus(registration.getEvent().getId(), RegistrationStatus.CONFIRMED)
+                    + registrations.countByEventIdAndStatus(registration.getEvent().getId(), RegistrationStatus.ATTENDED);
+            if (capacity != null && occupied >= capacity) status = RegistrationStatus.WAITLISTED;
         }
         registration.changeStatus(status, Instant.now(clock));
+        if (status == RegistrationStatus.CONFIRMED) {
+            createNotification(registration, "REGISTRATION_CONFIRMED", "Заявка подтверждена",
+                    "Вы зарегистрированы на событие «" + registration.getEvent().getTitle() + "».", "confirmed");
+        } else if (status == RegistrationStatus.REJECTED) {
+            createNotification(registration, "REGISTRATION_REJECTED", "Заявка отклонена",
+                    "Организатор отклонил заявку на событие «" + registration.getEvent().getTitle() + "».", "rejected");
+        }
         return RegistrationResponse.from(registration);
     }
 
@@ -108,8 +134,13 @@ public class AdminEventService {
         }
         CampusEvent event = events.findById(eventId).orElseThrow(EventNotFoundException::new);
         AppUser user = users.findById(userId).orElseThrow(EventNotFoundException::new);
-        return RegistrationResponse.from(registrations.save(
-                new EventRegistration(UUID.randomUUID(), event, user, Instant.now(clock))));
+        Instant now = Instant.now(clock);
+        EventRegistration registration = new EventRegistration(UUID.randomUUID(), event, user, now);
+        Integer capacity = event.getCapacity();
+        long occupied = registrations.countByEventIdAndStatus(eventId, RegistrationStatus.CONFIRMED)
+                + registrations.countByEventIdAndStatus(eventId, RegistrationStatus.ATTENDED);
+        if (capacity != null && occupied >= capacity) registration.putOnWaitlist(now);
+        return RegistrationResponse.from(registrations.save(registration));
     }
 
     private boolean isFinal(RegistrationStatus status) {
@@ -122,9 +153,10 @@ public class AdminEventService {
 
     private EventService.EventResponse response(CampusEvent event) {
         int confirmed = Math.toIntExact(registrations.countByEventIdAndStatus(event.getId(), RegistrationStatus.CONFIRMED));
+        int attended = Math.toIntExact(registrations.countByEventIdAndStatus(event.getId(), RegistrationStatus.ATTENDED));
         int pending = Math.toIntExact(registrations.countByEventIdAndStatus(event.getId(), RegistrationStatus.PENDING));
         int waitlisted = Math.toIntExact(registrations.countByEventIdAndStatus(event.getId(), RegistrationStatus.WAITLISTED));
-        return EventService.EventResponse.from(event, confirmed, pending, waitlisted);
+        return EventService.EventResponse.from(event, confirmed, attended, pending, waitlisted, 0, 0);
     }
     private void validateDates(EventWriteRequest request) {
         if (!request.endsAt().isAfter(request.startsAt())) throw new IllegalArgumentException("Дата окончания должна быть позже начала");
@@ -141,6 +173,20 @@ public class AdminEventService {
         return program == null ? List.of() : program.stream().map(String::trim).filter(s -> !s.isBlank()).toList();
     }
 
+    private void notifyParticipants(CampusEvent event, String type, String title, String message, String key) {
+        registrations.findAllByEventIdOrderByRegisteredAtAsc(event.getId()).stream()
+                .filter(item -> item.getStatus() == RegistrationStatus.CONFIRMED || item.getStatus() == RegistrationStatus.WAITLISTED)
+                .forEach(item -> createNotification(item, type, title, message, key));
+    }
+
+    private void createNotification(EventRegistration registration, String type, String title, String message, String key) {
+        String deduplicationKey = registration.getEvent().getId() + "-" + key;
+        if (!notifications.existsByUserIdAndDeduplicationKey(registration.getUser().getId(), deduplicationKey)) {
+            notifications.save(new UserNotification(UUID.randomUUID(), registration.getUser(), registration.getEvent(),
+                    type, title, message, deduplicationKey, Instant.now(clock)));
+        }
+    }
+
     public record EventWriteRequest(
             String slug,
             @NotBlank @Size(max = 240) String title,
@@ -152,17 +198,21 @@ public class AdminEventService {
             @Positive Integer capacity,
             boolean registrationRequired,
             @NotNull UUID categoryId,
+            List<UUID> tagIds,
             List<@Size(max = 500) String> program
-    ) {}
+    ) { public EventWriteRequest { tagIds = tagIds == null ? List.of() : List.copyOf(tagIds); } }
 
     public record RegistrationResponse(UUID id, UUID eventId, UUID userId, String displayName,
-                                       String email, RegistrationStatus status, Instant registeredAt) {
+                                       String email, RegistrationStatus status, Instant registeredAt,
+                                       UUID qrToken, Instant checkedInAt) {
         static RegistrationResponse from(EventRegistration value) {
             return new RegistrationResponse(value.getId(), value.getEvent().getId(), value.getUser().getId(),
-                    value.getUser().getDisplayName(), value.getUser().getEmail(), value.getStatus(), value.getRegisteredAt());
+                    value.getUser().getDisplayName(), value.getUser().getEmail(), value.getStatus(), value.getRegisteredAt(),
+                    value.getQrToken(), value.getCheckedInAt());
         }
     }
 
     public record MyRegistrationResponse(UUID id, RegistrationStatus status, Instant registeredAt,
+                                         UUID qrToken, Instant checkedInAt,
                                          EventService.EventResponse event) {}
 }

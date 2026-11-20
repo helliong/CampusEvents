@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import type { AuthUser } from '../api/auth'
@@ -8,6 +8,8 @@ import { prepareAvatar, useAvatar, userInitials } from '../auth/avatar'
 import { useAuth } from '../auth/AuthContext'
 import { useMyRegistrations } from '../api/registrations'
 import type { MyRegistration } from '../api/registrations'
+import QRCode from 'qrcode'
+import { useNotifications, useReadNotification } from '../api/engagement'
 
 function AccountLayout({ index, title, children, animated = false }: { index: string, title: string, children: ReactNode, animated?: boolean }) {
   return (
@@ -164,12 +166,26 @@ export function SettingsPage() {
 export function MyEventsPage() {
   const { user, loading } = useAuth()
   const registrations = useMyRegistrations(Boolean(user))
+  const [section, setSection] = useState<'upcoming' | 'history'>('upcoming')
+  const [now] = useState(() => Date.now())
   if (loading) return null
   if (!user) return <Navigate to="/login?returnTo=/my-events" replace />
 
-  const visibleRegistrations = (registrations.data ?? []).filter((item) =>
-    !['REJECTED', 'CANCELLED'].includes(item.status),
-  )
+  const allRegistrations = registrations.data ?? []
+  const visibleRegistrations = allRegistrations.filter((item) => section === 'history'
+    ? new Date(item.event.endsAt).getTime() < now || ['ATTENDED', 'NO_SHOW', 'REJECTED', 'CANCELLED'].includes(item.status)
+    : new Date(item.event.endsAt).getTime() >= now && !['REJECTED', 'CANCELLED', 'NO_SHOW'].includes(item.status))
+
+  function downloadCalendar() {
+    const events = allRegistrations.filter((item) => ['CONFIRMED', 'ATTENDED'].includes(item.status))
+    const stamp = (value: string) => new Date(value).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+    const content = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CampusEvents//RU', ...events.flatMap((item) => [
+      'BEGIN:VEVENT', `UID:${item.id}@campusevents`, `DTSTART:${stamp(item.event.startsAt)}`, `DTEND:${stamp(item.event.endsAt)}`,
+      `SUMMARY:${item.event.title.replace(/[,;]/g, '\\$&')}`, `LOCATION:${item.event.location.replace(/[,;]/g, '\\$&')}`, 'END:VEVENT',
+    ]), 'END:VCALENDAR'].join('\r\n')
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/calendar;charset=utf-8' }))
+    const link = document.createElement('a'); link.href = url; link.download = 'campus-events.ics'; link.click(); URL.revokeObjectURL(url)
+  }
 
   return (
     <AccountLayout index="03" title="Мои события" animated>
@@ -177,7 +193,9 @@ export function MyEventsPage() {
         <div className="my-events-panel__summary">
           <span className="mono-label">Регистрации</span>
           <strong>{visibleRegistrations.length}</strong>
-          <p>Активные заявки и подтверждённые участия</p>
+          <p>Предстоящие события и история посещений</p>
+          <button type="button" onClick={downloadCalendar} disabled={allRegistrations.length === 0}>Скачать .ICS</button>
+          <div className="my-events-tabs"><button type="button" data-active={section === 'upcoming'} onClick={() => setSection('upcoming')}>Предстоящие</button><button type="button" data-active={section === 'history'} onClick={() => setSection('history')}>История</button></div>
         </div>
         {registrations.isLoading ? (
           <div className="my-events-panel__empty"><span className="mono-label">Личный календарь</span><h2 id="my-events-heading">Загружаем события…</h2></div>
@@ -185,15 +203,15 @@ export function MyEventsPage() {
           <div className="my-events-panel__empty"><span className="mono-label">Ошибка</span><h2 id="my-events-heading">Не удалось загрузить события</h2><p>Обновите страницу или попробуйте немного позже.</p></div>
         ) : visibleRegistrations.length > 0 ? (
           <div className="my-events-panel__list" aria-labelledby="my-events-heading">
-            <div className="my-events-panel__list-heading"><span className="mono-label">Личный календарь</span><h2 id="my-events-heading">Ваши регистрации</h2></div>
+            <div className="my-events-panel__list-heading"><span className="mono-label">Личный календарь</span><h2 id="my-events-heading">{section === 'upcoming' ? 'Предстоящие события' : 'История участия'}</h2></div>
             {visibleRegistrations.map((registration) => <MyEventRow registration={registration} key={registration.id} />)}
           </div>
         ) : (
           <div className="my-events-panel__empty">
             <span className="mono-label">Личный календарь</span>
-            <h2 id="my-events-heading">Здесь пока пусто</h2>
-            <p>После регистрации на событие оно появится здесь вместе со временем, местом и статусом участия.</p>
-            <Link to="/events">Перейти в афишу ↗</Link>
+            <h2 id="my-events-heading">{section === 'upcoming' ? 'Здесь пока пусто' : 'История пока пуста'}</h2>
+            <p>{section === 'upcoming' ? 'После регистрации на событие оно появится здесь вместе со временем, местом и статусом участия.' : 'Завершённые события и решения по заявкам появятся в этом разделе.'}</p>
+            {section === 'upcoming' && <Link to="/events">Перейти в афишу ↗</Link>}
           </div>
         )}
       </section>
@@ -206,20 +224,44 @@ const registrationStatus: Record<MyRegistration['status'], string> = {
   REJECTED: 'Заявка отклонена', CANCELLED: 'Регистрация отменена', ATTENDED: 'Посещено', NO_SHOW: 'Не посещено',
 }
 
+function QrTicket({ token, title }: { token: string; title: string }) {
+  const [source, setSource] = useState('')
+  useEffect(() => { void QRCode.toDataURL(token, { width: 240, margin: 1, errorCorrectionLevel: 'M' }).then(setSource) }, [token])
+  return <div className="qr-ticket"><span className="mono-label">QR-подтверждение входа</span>{source && <img src={source} alt={`QR-код для входа на ${title}`} />}<code>{token}</code><small>Покажите этот код организатору на входе.</small></div>
+}
+
 function MyEventRow({ registration }: { registration: MyRegistration }) {
   const start = new Date(registration.event.startsAt)
   return (
-    <Link className="my-event-row" to={`/events/${registration.event.slug}`}>
+    <article className="my-event-row">
       <time dateTime={registration.event.startsAt}>
         <strong>{String(start.getDate()).padStart(2, '0')}</strong>
         <span>{new Intl.DateTimeFormat('ru-RU', { month: 'short' }).format(start).replace('.', '')}</span>
       </time>
       <div>
         <span className={`my-event-row__status my-event-row__status--${registration.status.toLowerCase()}`}>{registrationStatus[registration.status]}</span>
-        <h3>{registration.event.title}</h3>
+        <h3><Link to={`/events/${registration.event.slug}`}>{registration.event.title}</Link></h3>
         <p>{new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(start)} · {registration.event.location}</p>
+        {registration.checkedInAt && <small>Вход подтверждён {new Date(registration.checkedInAt).toLocaleString('ru-RU')}</small>}
       </div>
-      <span aria-hidden="true">↗</span>
-    </Link>
+      {registration.status === 'CONFIRMED' && registration.qrToken ? <QrTicket token={registration.qrToken} title={registration.event.title} /> : <Link to={`/events/${registration.event.slug}`} aria-label="Открыть событие">↗</Link>}
+    </article>
   )
+}
+
+export function NotificationsPage() {
+  const { user, loading } = useAuth()
+  const notifications = useNotifications(Boolean(user))
+  const read = useReadNotification()
+  if (loading) return null
+  if (!user) return <Navigate to="/login?returnTo=/notifications" replace />
+  return <AccountLayout index="04" title="Уведомления" animated>
+    <section className="notifications-panel">
+      <div className="my-events-panel__list-heading"><span className="mono-label">Обновления / {notifications.data?.length ?? 0}</span><h2>Важное о ваших событиях</h2></div>
+      {notifications.isLoading ? <p>Загружаем…</p> : notifications.data?.length ? notifications.data.map((item) => <article className="notification-card" data-read={Boolean(item.readAt)} key={item.id}>
+        <div><span className="mono-label">{new Date(item.createdAt).toLocaleString('ru-RU')}</span><h3>{item.title}</h3><p>{item.message}</p></div>
+        <div>{item.eventSlug && <Link to={`/events/${item.eventSlug}`}>Открыть событие ↗</Link>}{!item.readAt && <button type="button" onClick={() => read.mutate(item.id)}>Прочитано</button>}</div>
+      </article>) : <p>Новых уведомлений пока нет.</p>}
+    </section>
+  </AccountLayout>
 }

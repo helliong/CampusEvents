@@ -13,5 +13,8 @@ public interface EventRegistrationRepository extends JpaRepository<EventRegistra
     @EntityGraph(attributePaths = {"event", "event.category", "event.program", "event.tags"})
     List<EventRegistration> findAllByUserIdOrderByEventStartsAtAsc(UUID userId);
     Optional<EventRegistration> findByEventIdAndUserId(UUID eventId, UUID userId);
+    @EntityGraph(attributePaths = {"event", "user"})
+    Optional<EventRegistration> findByQrToken(UUID qrToken);
     long countByEventIdAndStatus(UUID eventId, RegistrationStatus status);
+    List<EventRegistration> findAllByStatusAndEventStartsAtBetween(RegistrationStatus status, java.time.Instant from, java.time.Instant to);
 }

@@ -12,13 +12,19 @@ import java.util.UUID;
 @RequestMapping("/api/admin")
 public class AdminEventController {
     private final AdminEventService service;
-    public AdminEventController(AdminEventService service) { this.service = service; }
+    private final EventEngagementService engagement;
+    public AdminEventController(AdminEventService service, EventEngagementService engagement) {
+        this.service = service; this.engagement = engagement;
+    }
 
     @GetMapping("/events")
     List<EventService.EventResponse> events() { return service.findAll(); }
 
     @GetMapping("/categories")
     List<EventService.CategoryResponse> categories() { return service.categories(); }
+
+    @GetMapping("/tags")
+    List<EventService.TagResponse> tags() { return service.tags(); }
 
     @PostMapping("/events") @ResponseStatus(HttpStatus.CREATED)
     EventService.EventResponse create(@Valid @RequestBody AdminEventService.EventWriteRequest request,
@@ -45,5 +51,11 @@ public class AdminEventController {
     AdminEventService.RegistrationResponse updateRegistration(@PathVariable UUID id,
             @RequestBody RegistrationStatusRequest request) { return service.updateRegistration(id, request.status()); }
 
+    @PostMapping("/check-in")
+    AdminEventService.RegistrationResponse checkIn(@RequestBody CheckInRequest request) {
+        return engagement.checkIn(request.token());
+    }
+
     record RegistrationStatusRequest(RegistrationStatus status) {}
+    record CheckInRequest(UUID token) {}
 }

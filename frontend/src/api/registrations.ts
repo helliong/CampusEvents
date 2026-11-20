@@ -5,6 +5,8 @@ export type MyRegistration = {
   id: string
   status: 'PENDING' | 'CONFIRMED' | 'WAITLISTED' | 'REJECTED' | 'CANCELLED' | 'ATTENDED' | 'NO_SHOW'
   registeredAt: string
+  qrToken: string | null
+  checkedInAt: string | null
   event: {
     id: string
     slug: string

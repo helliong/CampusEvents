@@ -111,6 +111,7 @@ public class CampusEvent {
     }
 
     public void changeStatus(EventStatus status) { this.status = status; }
+    public void replaceTags(Set<EventTag> values) { this.tags.clear(); this.tags.addAll(values); }
 
     public UUID getId() { return id; }
     public String getSlug() { return slug; }

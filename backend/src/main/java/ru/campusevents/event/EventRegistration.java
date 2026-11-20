@@ -15,6 +15,8 @@ public class EventRegistration {
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 32) private RegistrationStatus status;
     @Column(name = "registered_at", nullable = false) private Instant registeredAt;
     @Column(name = "updated_at", nullable = false) private Instant updatedAt;
+    @Column(name = "qr_token", unique = true) private UUID qrToken;
+    @Column(name = "checked_in_at") private Instant checkedInAt;
 
     protected EventRegistration() {}
     public EventRegistration(UUID id, CampusEvent event, AppUser user, Instant now) {
@@ -27,5 +29,17 @@ public class EventRegistration {
     public RegistrationStatus getStatus() { return status; }
     public Instant getRegisteredAt() { return registeredAt; }
     public Instant getUpdatedAt() { return updatedAt; }
-    public void changeStatus(RegistrationStatus status, Instant now) { this.status = status; this.updatedAt = now; }
+    public UUID getQrToken() { return qrToken; }
+    public Instant getCheckedInAt() { return checkedInAt; }
+    public void changeStatus(RegistrationStatus status, Instant now) {
+        this.status = status;
+        this.updatedAt = now;
+        if (status == RegistrationStatus.CONFIRMED && qrToken == null) qrToken = UUID.randomUUID();
+    }
+    public void putOnWaitlist(Instant now) { this.status = RegistrationStatus.WAITLISTED; this.updatedAt = now; }
+    public void checkIn(Instant now) {
+        this.status = RegistrationStatus.ATTENDED;
+        this.checkedInAt = now;
+        this.updatedAt = now;
+    }
 }

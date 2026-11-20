@@ -7,7 +7,7 @@ import { Header } from './components/Header'
 import { eventDate, getEventsForNextMonth, useEvents } from './data/events'
 import type { EventItem } from './data/events'
 import { LoginPage, RegisterPage } from './pages/AuthPages'
-import { MyEventsPage, ProfilePage, SettingsPage } from './pages/AccountPages'
+import { MyEventsPage, NotificationsPage, ProfilePage, SettingsPage } from './pages/AccountPages'
 import { CalendarPage } from './pages/CalendarPage'
 import { EventPage } from './pages/EventPage'
 import { PrivacyPage, TermsPage } from './pages/LegalPages'
@@ -208,6 +208,7 @@ export function App() {
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/my-events" element={<MyEventsPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />

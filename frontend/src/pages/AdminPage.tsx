@@ -4,13 +4,13 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { Header } from '../components/Header'
 import { Footer } from '../components/Footer'
-import { useAdminEvents, useCategories, useChangeEventStatus, useChangeRegistrationStatus, useRegistrations, useSaveEvent } from '../api/admin'
+import { useAdminEvents, useCategories, useChangeEventStatus, useChangeRegistrationStatus, useCheckIn, useRegistrations, useSaveEvent, useTags } from '../api/admin'
 import type { AdminEvent, EventPayload, Registration } from '../api/admin'
 
-const emptyForm = { slug: '', title: '', summary: '', description: '', startsAt: '', endsAt: '', location: '', capacity: '', registrationRequired: true, categoryId: '', program: '' }
+const emptyForm = { slug: '', title: '', summary: '', description: '', startsAt: '', endsAt: '', location: '', capacity: '', registrationRequired: true, categoryId: '', tagIds: [] as string[], program: '' }
 type EventForm = typeof emptyForm
 function localDateTime(value: string) { const date = new Date(value); return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) }
-function formFromEvent(event: AdminEvent): EventForm { return { slug: event.slug, title: event.title, summary: event.summary, description: event.description, startsAt: localDateTime(event.startsAt), endsAt: localDateTime(event.endsAt), location: event.location, capacity: event.capacity?.toString() ?? '', registrationRequired: event.registrationRequired, categoryId: event.category.id, program: event.program.join('\n') } }
+function formFromEvent(event: AdminEvent): EventForm { return { slug: event.slug, title: event.title, summary: event.summary, description: event.description, startsAt: localDateTime(event.startsAt), endsAt: localDateTime(event.endsAt), location: event.location, capacity: event.capacity?.toString() ?? '', registrationRequired: event.registrationRequired, categoryId: event.category.id, tagIds: event.tags.map((tag) => tag.id), program: event.program.join('\n') } }
 const statusNames: Record<string, string> = { DRAFT: 'Черновик', PUBLISHED: 'Опубликовано', CANCELLED: 'Отменено', FINISHED: 'Завершено', PENDING: 'Новая', CONFIRMED: 'Подтверждена', WAITLISTED: 'Лист ожидания', REJECTED: 'Отклонена', ATTENDED: 'Посетил', NO_SHOW: 'Не пришёл' }
 function applicationsLabel(count: number) {
   const lastTwo = count % 100
@@ -25,11 +25,13 @@ export function AdminPage() {
   const { user, loading } = useAuth()
   const { data: events = [], isLoading } = useAdminEvents()
   const { data: categories = [] } = useCategories()
+  const { data: tags = [] } = useTags()
   const [selectedId, setSelectedId] = useState<string>()
   const [editingId, setEditingId] = useState<string>()
   const [form, setForm] = useState<EventForm>(emptyForm)
   const [message, setMessage] = useState('')
   const save = useSaveEvent(); const changeStatus = useChangeEventStatus()
+  const checkIn = useCheckIn()
   const registrations = useRegistrations(selectedId); const changeRegistration = useChangeRegistrationStatus(selectedId)
   const selected = useMemo(() => events.find((event) => event.id === selectedId), [events, selectedId])
   if (loading) return <main className="admin-page"><Header /><p className="empty-state">Проверяем доступ…</p></main>
@@ -40,7 +42,7 @@ export function AdminPage() {
   function edit(event?: AdminEvent) { setEditingId(event?.id); setForm(event ? formFromEvent(event) : { ...emptyForm, categoryId: categories[0]?.id ?? '' }); setMessage(''); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   async function submit(event: FormEvent) {
     event.preventDefault(); setMessage('')
-    const payload: EventPayload = { slug: form.slug, title: form.title, summary: form.summary, description: form.description, startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString(), location: form.location, capacity: form.capacity ? Number(form.capacity) : null, registrationRequired: form.registrationRequired, categoryId: form.categoryId || categories[0]?.id || '', program: form.program.split('\n').filter(Boolean) }
+    const payload: EventPayload = { slug: form.slug, title: form.title, summary: form.summary, description: form.description, startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString(), location: form.location, capacity: form.capacity ? Number(form.capacity) : null, registrationRequired: form.registrationRequired, categoryId: form.categoryId || categories[0]?.id || '', tagIds: form.tagIds, program: form.program.split('\n').filter(Boolean) }
     try { const saved = await save.mutateAsync({ id: editingId, payload }); setEditingId(saved.id); setSelectedId(saved.id); setMessage('Событие сохранено') } catch (error) { setMessage(error instanceof Error ? error.message : 'Не удалось сохранить событие') }
   }
 
@@ -56,11 +58,13 @@ export function AdminPage() {
         <div className="admin-form-row"><label>Начало<input required type="datetime-local" value={form.startsAt} onChange={(e) => setField('startsAt', e.target.value)} /></label><label>Окончание<input required type="datetime-local" value={form.endsAt} onChange={(e) => setField('endsAt', e.target.value)} /></label></div>
         <div className="admin-form-row"><label>Место<input required value={form.location} onChange={(e) => setField('location', e.target.value)} /></label><label>Количество мест<input type="number" min="1" placeholder="Без лимита" value={form.capacity} onChange={(e) => setField('capacity', e.target.value)} /></label></div>
         <label>Программа <small>Каждый пункт с новой строки</small><textarea rows={6} value={form.program} onChange={(e) => setField('program', e.target.value)} /></label>
+        <fieldset className="admin-tags"><legend>Теги</legend>{tags.map((tag) => <label key={tag.id}><input type="checkbox" checked={form.tagIds.includes(tag.id)} onChange={(e) => setField('tagIds', e.target.checked ? [...form.tagIds, tag.id] : form.tagIds.filter((id) => id !== tag.id))} /> {tag.name}</label>)}</fieldset>
         <label className="admin-check"><input type="checkbox" checked={form.registrationRequired} onChange={(e) => setField('registrationRequired', e.target.checked)} /> Требуется регистрация</label>
         {message && <p className="admin-message" aria-live="polite">{message}</p>}<button className="admin-primary" disabled={save.isPending}>{save.isPending ? 'Сохраняем…' : 'Сохранить событие'}</button>
       </form>
       <section className="admin-events"><div className="admin-section-title"><div><span className="mono-label">Все события / {events.length}</span><h2>Публикации</h2></div></div>
-        {isLoading ? <p>Загружаем…</p> : events.map((item) => <article className={selectedId === item.id ? 'admin-event admin-event--active' : 'admin-event'} key={item.id} onClick={() => setSelectedId(item.id)}><div><span className={`admin-status admin-status--${item.status.toLowerCase()}`}>{statusNames[item.status]}</span><strong>{item.title}</strong><small>{new Date(item.startsAt).toLocaleString('ru-RU')} · {item.location}</small><small>{item.confirmedCount}{item.capacity ? ` / ${item.capacity}` : ''} подтверждено{item.pendingCount > 0 && <> · <b className="admin-event__applications">{applicationsLabel(item.pendingCount)}</b></>}{item.waitlistedCount > 0 && <> · {item.waitlistedCount} в ожидании</>}</small></div><div className="admin-event__actions"><button onClick={(e) => { e.stopPropagation(); edit(item) }}>Изменить</button>{item.status !== 'PUBLISHED' && <button onClick={(e) => { e.stopPropagation(); changeStatus.mutate({ id: item.id, action: 'publish' }) }}>Опубликовать</button>}{item.status !== 'CANCELLED' && <button onClick={(e) => { e.stopPropagation(); changeStatus.mutate({ id: item.id, action: 'cancel' }) }}>Отменить</button>}</div></article>)}
+        <form className="admin-check-in" onSubmit={(submitEvent) => { submitEvent.preventDefault(); const formData = new FormData(submitEvent.currentTarget); checkIn.mutate(String(formData.get('token') ?? '').trim(), { onSuccess: () => submitEvent.currentTarget.reset() }) }}><span className="mono-label">Контроль входа</span><h3>Сканирование QR</h3><div><input name="token" required placeholder="Отсканируйте QR или вставьте токен" /><button type="submit" disabled={checkIn.isPending}>Подтвердить вход</button></div>{checkIn.isSuccess && <p>Вход подтверждён: {checkIn.data.displayName}</p>}{checkIn.isError && <p data-error>{checkIn.error.message}</p>}</form>
+        {isLoading ? <p>Загружаем…</p> : events.map((item) => <article className={selectedId === item.id ? 'admin-event admin-event--active' : 'admin-event'} key={item.id} onClick={() => setSelectedId(item.id)}><div><span className={`admin-status admin-status--${item.status.toLowerCase()}`}>{statusNames[item.status]}</span><strong>{item.title}</strong><small>{new Date(item.startsAt).toLocaleString('ru-RU')} · {item.location}</small><small>{item.confirmedCount}{item.capacity ? ` / ${item.capacity}` : ''} подтверждено{item.attendedCount > 0 && <> · {item.attendedCount} посетили</>}{item.pendingCount > 0 && <> · <b className="admin-event__applications">{applicationsLabel(item.pendingCount)}</b></>}{item.waitlistedCount > 0 && <> · {item.waitlistedCount} в ожидании</>}</small></div><div className="admin-event__actions"><button onClick={(e) => { e.stopPropagation(); edit(item) }}>Изменить</button>{item.status !== 'PUBLISHED' && <button onClick={(e) => { e.stopPropagation(); changeStatus.mutate({ id: item.id, action: 'publish' }) }}>Опубликовать</button>}{item.status !== 'CANCELLED' && <button onClick={(e) => { e.stopPropagation(); changeStatus.mutate({ id: item.id, action: 'cancel' }) }}>Отменить</button>}</div></article>)}
         {selected && <Applications eventTitle={selected.title} items={registrations.data ?? []} loading={registrations.isLoading} onStatus={(id, status) => changeRegistration.mutate({ id, status })} />}
       </section>
     </section><Footer /></main>

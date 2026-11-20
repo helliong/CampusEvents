@@ -7,8 +7,11 @@ export type EventItem = {
   category: { id: string, slug: string, name: string }
   categoryName: string
   confirmedCount: number
+  attendedCount: number
   pendingCount: number
   waitlistedCount: number
+  averageRating: number
+  reviewCount: number
   date: string
   dateISO: string
   description: string

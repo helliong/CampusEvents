@@ -182,6 +182,7 @@ button { cursor: pointer; }
 }
 
 .site-header { display: flex; width: 100%; height: 72px; align-items: center; justify-content: space-between; padding-block: 12px; }
+.header-actions { display: flex; align-items: center; gap: 12px; }
 .brand { display: flex; flex-direction: column; font-size: 20px; font-weight: 600; line-height: 28px; text-transform: uppercase; }
 .site-nav { display: flex; gap: 32px; }
 
@@ -2075,7 +2076,17 @@ button { cursor: pointer; }
     &__list { padding: 40px 24px; border-top: 1px solid var(--ink); border-left: 0; }
   }
 
-  .my-event-row { padding-block: 18px; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 14px; time strong { font-size: 26px; } }
+  .my-event-row {
+    padding-block: 18px;
+    grid-template-columns: 56px minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
+
+    time strong { font-size: 26px; }
+    > div { min-width: 0; }
+    h3, p, small { overflow-wrap: anywhere; }
+    > a:last-child { grid-column: 2; justify-self: end; }
+  }
 
   .auth-form {
     padding: 32px 24px;
@@ -2192,4 +2203,63 @@ button { cursor: pointer; }
 
     &__weekdays, &__grid { min-width: 760px; }
   }
+}
+// Engagement features: tags, check-in, tickets, notifications and reviews.
+.admin-tags { border: 1px solid var(--ink); display: flex; flex-wrap: wrap; gap: 12px 22px; padding: 16px; }
+.admin-tags legend { padding: 0 8px; font-family: var(--mono); text-transform: uppercase; }
+.admin-tags label { display: flex; align-items: center; gap: 8px; }
+.admin-tags input { width: 20px; height: 20px; flex: 0 0 20px; appearance: none; border: 2px solid var(--ink); background: var(--white); }
+.admin-tags input:checked { background: var(--blue); box-shadow: inset 0 0 0 4px var(--white); }
+.admin-editor .admin-check input[type="checkbox"] { width: 20px; height: 20px; flex: 0 0 20px; appearance: none; border: 2px solid var(--ink); background: var(--white); }
+.admin-editor .admin-check input[type="checkbox"]:checked { background: var(--blue); box-shadow: inset 0 0 0 4px var(--white); }
+.admin-check-in { border: 1px solid var(--ink); padding: 24px; margin-bottom: 32px; background: var(--blue); color: white; }
+.admin-check-in h3 { margin: 8px 0 18px; font-size: 26px; }
+.admin-check-in > div { display: flex; }
+.admin-check-in input { flex: 1; min-width: 0; padding: 13px; border: 1px solid var(--ink); }
+.admin-check-in button { border: 2px solid var(--ink); background: var(--acid); color: var(--ink); padding: 0 18px; font-weight: 600; }
+.admin-check-in p { margin: 14px 0 0; }
+.admin-check-in p[data-error] { color: #ffd0c6; }
+.qr-ticket { display: grid; justify-items: center; gap: 7px; width: 260px; padding: 14px; border-left: 1px solid var(--ink); background: white; }
+.qr-ticket img { width: 150px; height: 150px; image-rendering: crisp-edges; }
+.qr-ticket code { max-width: 220px; font-size: 10px; overflow-wrap: anywhere; }
+.qr-ticket small { color: var(--muted); text-align: center; }
+.my-events-tabs { display: flex; gap: 8px; margin-top: 18px; }
+.my-events-tabs button { border: 1px solid var(--ink); background: transparent; padding: 10px 14px; }
+.my-events-tabs button[data-active="true"] { background: var(--ink); color: white; }
+.my-events-panel__summary button { margin-top: 18px; border: 1px solid var(--ink); background: var(--acid); padding: 12px 16px; }
+.my-event-row > div { flex: 1; }
+.my-event-row h3 a { color: inherit; }
+.notifications-panel { width: auto; min-width: 0; margin: 0 3.5vw 80px; border-top: 1px solid var(--ink); }
+.notification-card { display: flex; justify-content: space-between; gap: 30px; padding: 28px 0; border-bottom: 1px solid var(--line); }
+.notification-card > div { min-width: 0; }
+.notification-card[data-read="true"] { opacity: .58; }
+.notification-card h3 { margin: 8px 0; font-size: 26px; }
+.notification-card p { margin: 0; }
+.notification-card > div:last-child { display: flex; align-items: flex-end; gap: 12px; }
+.notification-card a, .notification-card button { border: 1px solid var(--ink); background: transparent; padding: 10px 14px; white-space: nowrap; }
+.event-reviews { margin-top: 80px; padding-top: 34px; border-top: 1px solid var(--ink); }
+.event-reviews > h2 { font-size: clamp(30px, 4vw, 54px); }
+.event-reviews form { display: grid; gap: 14px; padding: 24px; background: var(--paper-shade); border: 1px solid var(--ink); }
+.event-reviews label { display: grid; gap: 7px; }
+.event-reviews select, .event-reviews textarea { border: 1px solid var(--ink); background: white; padding: 12px; font: inherit; }
+.event-reviews form button { justify-self: start; border: 1px solid var(--ink); background: var(--acid); padding: 13px 18px; }
+.event-reviews__list article { padding: 22px 0; border-bottom: 1px solid var(--line); }
+.event-reviews__list article > div { display: flex; justify-content: space-between; gap: 20px; }
+.event-reviews__list article span { color: var(--signal); letter-spacing: 2px; }
+.event-reviews__list time { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+@media (max-width: 760px) {
+  .account-page { max-width: 100%; overflow-x: clip; }
+  .account-page__hero h1 { max-width: 100%; font-size: clamp(24px, 7.2vw, 34px); letter-spacing: -1px; white-space: nowrap; overflow-wrap: normal; }
+  .notifications-panel { width: 100%; max-width: 100%; margin-inline: 0; padding-inline: 0; overflow: hidden; }
+  .notifications-panel .my-events-panel__list-heading h2 { max-width: 100%; font-size: clamp(25px, 7vw, 34px); overflow-wrap: anywhere; }
+  .my-events-panel__list { min-width: 0; padding-inline: 16px; overflow: hidden; }
+  .qr-ticket { width: 100%; max-width: 100%; grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--ink); }
+  .qr-ticket img { width: min(210px, 70vw); height: auto; }
+  .qr-ticket code { max-width: 100%; }
+  .notification-card { display: block; }
+  .notification-card h3, .notification-card p { max-width: 100%; overflow-wrap: anywhere; }
+  .notification-card a, .notification-card button { max-width: 100%; white-space: normal; text-align: left; }
+  .notification-card > div:last-child { margin-top: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .admin-check-in > div { display: grid; }
+  .admin-check-in button { padding: 13px; }
 }

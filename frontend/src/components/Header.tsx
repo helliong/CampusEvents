@@ -48,6 +48,7 @@ export function Header() {
         <NavLink to="/calendar">Календарь</NavLink>
         <Link to={user || loading ? '/my-events' : '/login?returnTo=/my-events'} title={user ? undefined : 'Войдите, чтобы увидеть свои события'}>Мои события</Link>
       </nav>
+      <div className="header-actions">
       {user ? (
         <>
           <button className="profile-trigger" type="button" onClick={() => setMenuOpen(true)} aria-haspopup="dialog" aria-expanded={menuOpen} aria-label={`Открыть профиль: ${user.displayName}`}>
@@ -62,8 +63,12 @@ export function Header() {
                   <button type="button" onClick={() => setMenuOpen(false)} aria-label="Закрыть меню профиля">×</button>
                 </div>
                 <nav className="profile-modal__nav" aria-label="Меню профиля">
+                  <Link to="/events" onClick={() => setMenuOpen(false)}><span>Афиша</span><span>↗</span></Link>
+                  <Link to="/calendar" onClick={() => setMenuOpen(false)}><span>Календарь</span><span>↗</span></Link>
+                  <Link to="/my-events" onClick={() => setMenuOpen(false)}><span>Мои события</span><span>↗</span></Link>
                   <Link to="/profile" onClick={() => setMenuOpen(false)}><span>Мой профиль</span><span>↗</span></Link>
                   <Link to="/settings" onClick={() => setMenuOpen(false)}><span>Настройки</span><span>↗</span></Link>
+                  <Link to="/notifications" onClick={() => setMenuOpen(false)}><span>Уведомления</span><span>↗</span></Link>
                   {user.role === 'ADMIN' && <Link to="/admin" onClick={() => setMenuOpen(false)}><span>Админ-панель</span><span>↗</span></Link>}
                   <button type="button" onClick={handleLogout} disabled={loggingOut}><span>{loggingOut ? 'Выходим…' : 'Выйти'}</span><span>→</span></button>
                 </nav>
@@ -74,6 +79,7 @@ export function Header() {
       ) : (
         <Link className="login-button" to="/login" aria-disabled={loading}>{loading ? 'Проверяем…' : 'Войти'}</Link>
       )}
+      </div>
     </header>
   )
 }

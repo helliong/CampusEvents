@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import acidEllipse from '../assets/figma/ellipse-acid.svg'
@@ -9,6 +9,7 @@ import { NotFoundPage } from './NotFoundPage'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch } from '../api/auth'
 import { useMyRegistrations } from '../api/registrations'
+import { useReviews, useSaveReview } from '../api/engagement'
 
 const eventRegistrationStatus: Record<string, string> = {
   PENDING: 'Заявка на рассмотрении',
@@ -32,6 +33,10 @@ export function EventPage() {
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const myRegistrations = useMyRegistrations(Boolean(user))
+  const reviews = useReviews(event?.id)
+  const saveReview = useSaveReview(event?.id)
+  const [rating, setRating] = useState(5)
+  const [comment, setComment] = useState('')
   const registration = useMutation({
     mutationFn: (eventId: string) => apiFetch(`/api/events/${eventId}/registrations`, { method: 'POST' }),
     onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['my-registrations'] }) },
@@ -136,6 +141,21 @@ export function EventPage() {
               ))}
             </ol>
           </div>
+
+          <section className="event-reviews" aria-labelledby="event-reviews-title">
+            <span className="mono-label">Отзывы / {event.reviewCount}</span>
+            <h2 id="event-reviews-title">Оценка участников {event.reviewCount > 0 ? `${event.averageRating.toFixed(1)} / 5` : ''}</h2>
+            {existingRegistration?.status === 'ATTENDED' && <form onSubmit={(formEvent) => { formEvent.preventDefault(); saveReview.mutate({ rating, comment }, { onSuccess: () => setComment('') }) }}>
+              <label>Оценка<select value={rating} onChange={(changeEvent) => setRating(Number(changeEvent.target.value))}>{[5, 4, 3, 2, 1].map((value) => <option value={value} key={value}>{value} / 5</option>)}</select></label>
+              <label>Ваш отзыв<textarea maxLength={1200} rows={4} value={comment} onChange={(changeEvent) => setComment(changeEvent.target.value)} placeholder="Что вам понравилось и что можно улучшить?" /></label>
+              <button type="submit" disabled={saveReview.isPending}>{saveReview.isPending ? 'Сохраняем…' : 'Опубликовать отзыв'}</button>
+              {saveReview.isError && <small>{saveReview.error.message}</small>}
+            </form>}
+            <div className="event-reviews__list">
+              {reviews.data?.map((review) => <article key={review.id}><div><strong>{review.displayName}</strong><span>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span></div>{review.comment && <p>{review.comment}</p>}<time>{new Date(review.createdAt).toLocaleDateString('ru-RU')}</time></article>)}
+              {!reviews.isLoading && reviews.data?.length === 0 && <p>Отзывов пока нет — первый появится после посещения события.</p>}
+            </div>
+          </section>
         </article>
       </section>
 
