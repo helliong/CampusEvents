@@ -55,9 +55,16 @@ public class EventEngagementService {
     }
 
     @Transactional
-    public AdminEventService.RegistrationResponse checkIn(UUID token) {
-        EventRegistration registration = registrations.findByQrToken(token)
-                .orElseThrow(() -> new RegistrationConflictException("QR-код не найден"));
+    public AdminEventService.RegistrationResponse checkIn(String token) {
+        String normalizedToken = token.trim();
+        EventRegistration registration = registrations.findByCheckInCodeIgnoreCase(normalizedToken).orElseGet(() -> {
+            try {
+                return registrations.findByQrToken(UUID.fromString(normalizedToken))
+                        .orElseThrow(() -> new RegistrationConflictException("QR-код не найден"));
+            } catch (IllegalArgumentException exception) {
+                throw new RegistrationConflictException("QR-код не найден");
+            }
+        });
         if (registration.getStatus() == RegistrationStatus.ATTENDED) {
             throw new RegistrationConflictException("Вход уже был подтверждён");
         }

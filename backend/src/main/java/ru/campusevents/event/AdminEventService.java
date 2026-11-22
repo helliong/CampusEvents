@@ -99,7 +99,7 @@ public class AdminEventService {
         return registrations.findAllByUserIdOrderByEventStartsAtAsc(userId).stream()
                 .map(registration -> new MyRegistrationResponse(
                         registration.getId(), registration.getStatus(), registration.getRegisteredAt(),
-                        registration.getQrToken(), registration.getCheckedInAt(),
+                        registration.getCheckInCode(), registration.getCheckedInAt(),
                         response(registration.getEvent())))
                 .toList();
     }
@@ -207,15 +207,15 @@ public class AdminEventService {
 
     public record RegistrationResponse(UUID id, UUID eventId, UUID userId, String displayName,
                                        String email, RegistrationStatus status, Instant registeredAt,
-                                       UUID qrToken, Instant checkedInAt) {
+                                       String qrToken, Instant checkedInAt) {
         static RegistrationResponse from(EventRegistration value) {
             return new RegistrationResponse(value.getId(), value.getEvent().getId(), value.getUser().getId(),
                     value.getUser().getDisplayName(), value.getUser().getEmail(), value.getStatus(), value.getRegisteredAt(),
-                    value.getQrToken(), value.getCheckedInAt());
+                    value.getCheckInCode(), value.getCheckedInAt());
         }
     }
 
     public record MyRegistrationResponse(UUID id, RegistrationStatus status, Instant registeredAt,
-                                         UUID qrToken, Instant checkedInAt,
+                                         String qrToken, Instant checkedInAt,
                                          EventService.EventResponse event) {}
 }

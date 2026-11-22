@@ -1,6 +1,8 @@
 package ru.campusevents.event;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -52,10 +54,10 @@ public class AdminEventController {
             @RequestBody RegistrationStatusRequest request) { return service.updateRegistration(id, request.status()); }
 
     @PostMapping("/check-in")
-    AdminEventService.RegistrationResponse checkIn(@RequestBody CheckInRequest request) {
+    AdminEventService.RegistrationResponse checkIn(@Valid @RequestBody CheckInRequest request) {
         return engagement.checkIn(request.token());
     }
 
     record RegistrationStatusRequest(RegistrationStatus status) {}
-    record CheckInRequest(UUID token) {}
+    record CheckInRequest(@NotBlank @Size(max = 64) String token) {}
 }

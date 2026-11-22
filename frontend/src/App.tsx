@@ -23,17 +23,17 @@ function EventCard({ event }: { event: EventItem }) {
 
   return (
     <article className="event-card">
-      <div className="event-card__poster" aria-hidden="true">
+      <Link className="event-card__poster" to={`/events/${event.slug}`} aria-label={`Открыть событие «${event.title}»`}>
         <div className="event-card__accent" />
         <img className="event-card__circle" src={acidEllipse} alt="" />
         <span className="event-card__day">{event.day}</span>
-      </div>
+      </Link>
       <div className="event-card__content">
         <div className="event-card__eyebrow">
           <span>{event.categoryName}</span>
           <time>{event.date}</time>
         </div>
-        <h3>{event.title}</h3>
+        <h3><Link to={`/events/${event.slug}`}>{event.title}</Link></h3>
         <p>{event.meta}</p>
         <div className="event-card__divider" />
         <Link className="event-card__availability" to={`/events/${event.slug}`}>

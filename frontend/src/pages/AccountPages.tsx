@@ -227,7 +227,7 @@ const registrationStatus: Record<MyRegistration['status'], string> = {
 function QrTicket({ token, title }: { token: string; title: string }) {
   const [source, setSource] = useState('')
   useEffect(() => { void QRCode.toDataURL(token, { width: 240, margin: 1, errorCorrectionLevel: 'M' }).then(setSource) }, [token])
-  return <div className="qr-ticket"><span className="mono-label">QR-подтверждение входа</span>{source && <img src={source} alt={`QR-код для входа на ${title}`} />}<code>{token}</code><small>Покажите этот код организатору на входе.</small></div>
+  return <div className="qr-ticket"><span className="mono-label">QR-подтверждение входа</span>{source && <img src={source} alt={`QR-код для входа на ${title}`} />}<div className="qr-ticket__code"><span>Код билета</span><code>{token}</code></div><small>Покажите этот код организатору на входе.</small></div>
 }
 
 function MyEventRow({ registration }: { registration: MyRegistration }) {
