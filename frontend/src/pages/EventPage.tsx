@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import acidEllipse from '../assets/figma/ellipse-acid.svg'
 import { Footer } from '../components/Footer'
 import { Header } from '../components/Header'
-import { eventDate, isEventNotFound, useEvent } from '../data/events'
+import { eventDate, hasEventEnded, isEventNotFound, useEvent } from '../data/events'
 import { NotFoundPage } from './NotFoundPage'
 import { useAuth } from '../auth/AuthContext'
 import { apiFetch } from '../api/auth'
@@ -67,6 +67,7 @@ export function EventPage() {
     year: 'numeric',
   }).format(eventDate(event))
   const existingRegistration = myRegistrations.data?.find((item) => item.event.id === event.id)
+  const isPast = hasEventEnded(event)
 
   return (
     <main className="event-page">
@@ -109,17 +110,22 @@ export function EventPage() {
             </div>
             <div>
               <dt>Участие</dt>
-              <dd>{event.availability}</dd>
+              <dd>{isPast ? 'Событие завершено' : event.availability}</dd>
             </div>
           </dl>
           {event.registrationRequired && (
             <div className="event-registration">
-              {user ? existingRegistration ? (
+              {existingRegistration ? (
                 <div className={`event-registration__status event-registration__status--${existingRegistration.status.toLowerCase()}`}>
                   <strong>{eventRegistrationStatus[existingRegistration.status]}</strong>
                   <small>Повторная подача заявки недоступна</small>
                 </div>
-              ) : <button type="button" disabled={registration.isPending || registration.isSuccess || myRegistrations.isLoading} onClick={() => registration.mutate(event.id)}>{registration.isSuccess ? 'Заявка отправлена' : registration.isPending ? 'Отправляем…' : myRegistrations.isLoading ? 'Проверяем заявку…' : 'Подать заявку'}</button> : <Link to={`/login?returnTo=/events/${event.slug}`}>Войти и подать заявку</Link>}
+              ) : isPast ? (
+                <div className="event-registration__status">
+                  <strong>Регистрация завершена</strong>
+                  <small>Событие уже прошло</small>
+                </div>
+              ) : user ? <button type="button" disabled={registration.isPending || registration.isSuccess || myRegistrations.isLoading} onClick={() => registration.mutate(event.id)}>{registration.isSuccess ? 'Заявка отправлена' : registration.isPending ? 'Отправляем…' : myRegistrations.isLoading ? 'Проверяем заявку…' : 'Подать заявку'}</button> : <Link to={`/login?returnTo=/events/${event.slug}`}>Войти и подать заявку</Link>}
               {registration.isError && <small>Не удалось отправить заявку. Попробуйте ещё раз.</small>}
             </div>
           )}

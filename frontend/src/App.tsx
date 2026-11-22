@@ -4,7 +4,7 @@ import acidEllipse from './assets/figma/ellipse-acid.svg'
 import { CookieConsent } from './components/CookieConsent'
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
-import { eventDate, getEventsForNextMonth, useEvents } from './data/events'
+import { eventDate, getEventsForNextMonth, hasEventEnded, useEvents } from './data/events'
 import type { EventItem } from './data/events'
 import { LoginPage, RegisterPage } from './pages/AuthPages'
 import { MyEventsPage, NotificationsPage, ProfilePage, SettingsPage } from './pages/AccountPages'
@@ -14,11 +14,13 @@ import { PrivacyPage, TermsPage } from './pages/LegalPages'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { AdminPage } from './pages/AdminPage'
 
-const filters = ['Все события', 'Сегодня', 'Эта неделя', 'Лекции', 'Хакатоны', 'Спорт']
+const filters = ['Все события', 'Сегодня', 'Эта неделя', 'Лекции', 'Хакатоны', 'Спорт', 'Прошедшие']
 const introStorageKey = 'campus-events-intro-seen'
 type IntroState = 'idle' | 'playing'
 
 function EventCard({ event }: { event: EventItem }) {
+  const availability = hasEventEnded(event) ? 'Событие завершено' : event.availability
+
   return (
     <article className="event-card">
       <div className="event-card__poster" aria-hidden="true">
@@ -35,7 +37,7 @@ function EventCard({ event }: { event: EventItem }) {
         <p>{event.meta}</p>
         <div className="event-card__divider" />
         <Link className="event-card__availability" to={`/events/${event.slug}`}>
-          <span>{event.availability}</span>
+          <span>{availability}</span>
           <span aria-hidden="true">↗</span>
         </Link>
       </div>
@@ -132,26 +134,29 @@ function CatalogPage() {
   const [activeFilter, setActiveFilter] = useState('Все события')
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
+  const now = useMemo(() => new Date(), [])
   const today = useMemo(() => {
-    const now = new Date()
     return new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  }, [])
+  }, [now])
 
   const visibleEvents = useMemo(() => {
     const normalizedQuery = deferredQuery.trim().toLocaleLowerCase('ru')
     return events.filter((event) => {
       const date = eventDate(event)
+      const isPast = hasEventEnded(event, now)
       const weekEnd = new Date(today)
       weekEnd.setDate(weekEnd.getDate() + 7)
       const categoryByFilter: Record<string, string> = { Лекции: 'Лекция', Хакатоны: 'Хакатон', Спорт: 'Спорт' }
-      const categoryMatches = activeFilter === 'Все события'
+      const categoryMatches = activeFilter === 'Прошедшие'
+        ? isPast
+        : !isPast && (activeFilter === 'Все события'
         || (activeFilter === 'Сегодня' && date.getTime() === today.getTime())
         || (activeFilter === 'Эта неделя' && date >= today && date <= weekEnd)
-        || categoryByFilter[activeFilter] === event.categoryName
+        || categoryByFilter[activeFilter] === event.categoryName)
       const queryMatches = !normalizedQuery || `${event.title} ${event.categoryName} ${event.meta} ${event.tags.map((tag) => tag.name).join(' ')}`.toLocaleLowerCase('ru').includes(normalizedQuery)
       return categoryMatches && queryMatches
     })
-  }, [activeFilter, deferredQuery, events, today])
+  }, [activeFilter, deferredQuery, events, now, today])
 
   return (
     <main className="catalog-page page-enter" id="top">
@@ -174,7 +179,7 @@ function CatalogPage() {
 
       <section className="events-section" id="events" aria-labelledby="events-title">
         <div className="section-heading">
-          <h2 id="events-title">Все события / {visibleEvents.length}</h2>
+          <h2 id="events-title">{activeFilter === 'Прошедшие' ? 'Прошедшие события' : 'Все события'} / {visibleEvents.length}</h2>
           <div className="view-switch" aria-label="Вид каталога">
             <button className="view-switch__active" type="button">Сетка</button><span>·</span><Link to="/calendar">Календарь</Link>
           </div>

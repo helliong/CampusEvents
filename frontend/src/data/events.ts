@@ -115,6 +115,10 @@ export function eventDate(event: EventItem) {
   return new Date(year, month - 1, day)
 }
 
+export function hasEventEnded(event: EventItem, now = new Date()) {
+  return new Date(event.endsAt).getTime() <= now.getTime()
+}
+
 export function getEventsForNextMonth(items: EventItem[], now = new Date()) {
   const start = atStartOfDay(now)
   const end = new Date(start)
@@ -123,7 +127,7 @@ export function getEventsForNextMonth(items: EventItem[], now = new Date()) {
   return items
     .filter((event) => {
       const date = eventDate(event)
-      return date >= start && date <= end
+      return !hasEventEnded(event, now) && date <= end
     })
     .sort((left, right) => eventDate(left).getTime() - eventDate(right).getTime())
 }

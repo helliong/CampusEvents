@@ -129,12 +129,15 @@ public class AdminEventService {
 
     @Transactional
     public RegistrationResponse apply(UUID eventId, UUID userId) {
+        CampusEvent event = events.findById(eventId).orElseThrow(EventNotFoundException::new);
+        Instant now = Instant.now(clock);
+        if (!event.getEndsAt().isAfter(now)) {
+            throw new RegistrationConflictException("Нельзя подать заявку на завершившееся событие");
+        }
         if (registrations.findByEventIdAndUserId(eventId, userId).isPresent()) {
             throw new RegistrationConflictException("Вы уже подавали заявку на это событие");
         }
-        CampusEvent event = events.findById(eventId).orElseThrow(EventNotFoundException::new);
         AppUser user = users.findById(userId).orElseThrow(EventNotFoundException::new);
-        Instant now = Instant.now(clock);
         EventRegistration registration = new EventRegistration(UUID.randomUUID(), event, user, now);
         Integer capacity = event.getCapacity();
         long occupied = registrations.countByEventIdAndStatus(eventId, RegistrationStatus.CONFIRMED)
